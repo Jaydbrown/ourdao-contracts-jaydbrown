@@ -359,3 +359,12 @@ pub fn take_snapshotted_exit_share(env: &Env, member: &Address) -> Option<i128> 
     }
     stored
 }
+
+/// Rejects DAO exit while the member still has an open loan (#764).
+pub fn ensure_no_open_loan_for_exit(env: &Env, member: &Address) -> Result<(), Error> {
+    let record = storage::get_member(env, member).ok_or(Error::NotMember)?;
+    if record.has_active_loan || record.active_loans > 0 {
+        return Err(Error::HasActiveLoan);
+    }
+    Ok(())
+}

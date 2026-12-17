@@ -209,3 +209,12 @@ pub fn slash_stake(
         .publish((STAKE_SLASHED,), (member.clone(), slashed, reason_code));
     Ok(slashed)
 }
+
+/// Rejects an unstake request while the member has an active proposal lock
+/// (unrevealed private vote commitment) (#765).
+pub fn ensure_no_active_proposal_lock(env: &Env, member: &Address) -> Result<(), Error> {
+    if weight_locked_by_commitment(env, member) {
+        return Err(Error::HasActiveLoan);
+    }
+    Ok(())
+}

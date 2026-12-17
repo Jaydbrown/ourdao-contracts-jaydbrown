@@ -336,3 +336,16 @@ pub fn ensure_interest_distribution_within_balance(
     }
     Ok(())
 }
+
+/// Verifies a valid, approved treasury proposal id exists before any treasury
+/// disbursement is executed (#766).
+pub fn require_disbursement_proposal(env: &Env, proposal_id: u32) -> Result<TreasuryProposal, Error> {
+    let proposal =
+        storage::get_treasury_proposal(env, proposal_id).ok_or(Error::TreasuryProposalNotFound)?;
+    if proposal.status != ProposalStatus::Approved
+        && proposal.status != ProposalStatus::ApprovedPendingDisbursement
+    {
+        return Err(Error::NotAuthorized);
+    }
+    Ok(proposal)
+}

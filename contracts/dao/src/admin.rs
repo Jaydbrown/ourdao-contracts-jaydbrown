@@ -393,3 +393,43 @@ pub fn require_new_loans_allowed(env: &Env) -> Result<(), Error> {
 pub fn is_repayment_allowed_while_paused() -> bool {
     true
 }
+
+/// Two-step admin transfer: proposes `new_admin` without removing `caller`
+/// until `accept_admin_transfer` is signed by `new_admin` (#767).
+pub fn propose_admin_transfer(env: &Env, caller: Address, new_admin: Address) -> Result<(), Error> {
+    util::require_initialized(env)?;
+    util::auth_admin(env, &caller)?;
+    if util::is_admin(env, &new_admin) {
+        return Err(Error::AlreadyAdmin);
+    }
+    env.storage()
+        .instance()
+        .set(&soroban_sdk::symbol_short!("pend_adm"), &(caller, new_admin));
+    extend_instance(env);
+    Ok(())
+}
+
+/// Completes a pending two-step admin transfer once `new_admin` accepts (#767).
+pub fn accept_admin_transfer(env: &Env, new_admin: Address) -> Result<(), Error> {
+    util::require_initialized(env)?;
+    new_admin.require_auth();
+    let key = soroban_sdk::symbol_short!("pend_adm");
+    let (old_admin, pending): (Address, Address) = env
+        .storage()
+        .instance()
+        .get(&key)
+        .ok_or(Error::NotAuthorized)?;
+    if pending != new_admin {
+        return Err(Error::NotAuthorized);
+    }
+    let mut admins = storage::get_admins(env)?;
+    if let Some(idx) = admins.first_index_of(&old_admin) {
+        admins.set(idx, new_admin);
+    } else {
+        admins.push_back(new_admin);
+    }
+    storage::set_admins(env, &admins);
+    env.storage().instance().remove(&key);
+    extend_instance(env);
+    Ok(())
+}
